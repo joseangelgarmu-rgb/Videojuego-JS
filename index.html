@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Battletoads Tunnel - Pokémon Edition</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+      color: #050505;
+      text-align: center;
+    }
+
+    /* Pantalla del menú con fondo */
+    #menu {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background-image: url("fondo.jpg"); 
+      background-size: cover;
+      background-position: center;
+    }
+
+    #menu h1 {
+      font-size: 3em;
+      text-shadow: 0 0 20px #37ffff;
+    }
+
+    #menu h2 {
+      font-size: 2em;
+      text-shadow: 0 0 15px #55f4ff;
+      margin-bottom: 40px;
+    }
+
+    #startBtn {
+      padding: 12px 25px;
+      font-size: 18px;
+      border: none;
+      background-color: #000000;
+      color: white;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    #startBtn:hover {
+      background-color: #000000;
+    }
+
+    /* Pantalla del juego */
+    #game {
+      display: none;
+      width: 100vw;
+      height: 100vh;
+      background-color: #1100ff; 
+      overflow: hidden;
+      position: relative;
+    }
+
+    .player {
+      position: absolute;
+      width: 90px;
+      height: 90px;
+      background-image: url("pikachu.jpg");
+      background-size: cover;
+      background-repeat: no-repeat;
+      transition: top 0.05s, left 0.05s; 
+      will-change: transform;
+      box-shadow: 0 0 20px rgba(251, 255, 0, 0.8);
+      border-radius: 50%;
+    }
+
+    .obstacle {
+      position: absolute;
+      width: 70px;
+      height: 70px;
+      background-image: url("POKEBOLA.jpg");
+      background-size: cover;
+      background-repeat: no-repeat;
+      will-change: transform;
+      box-shadow: 0 0 20px rgba(255, 50, 0, 0.8);
+      border-radius: 50%;
+    }
+
+    #score {
+      position: absolute;
+      top: 15px;
+      left: 20px;
+      font-size: 22px;
+      font-weight: bold;
+      color: #000000;
+      text-shadow: 0 0 10px #000000;
+    }
+  </style>
+</head>
+<body>
+  <!-- MENÚ PRINCIPAL -->
+  <div id="menu">
+    <h1>BATTLETOADS TUNNEL</h1>
+    <h2>Pokémon Edition</h2>
+    <button id="startBtn">▶ Iniciar juego</button>
+  </div>
+
+  <!-- JUEGO -->
+  <div id="game">
+    <div id="score">Puntaje: 0</div>
+    <div class="player"></div>
+
+    <!-- 🎵 MÚSICA DEL JUEGO -->
+    <audio id="gameMusic" src="pokemon.mp3" loop></audio>
+  </div>
+
+  <script>
+    const startBtn = document.getElementById("startBtn");
+    const menu = document.getElementById("menu");
+    const game = document.getElementById("game");
+    const player = document.querySelector(".player");
+    const scoreDisplay = document.getElementById("score");
+    const gameMusic = document.getElementById("gameMusic");
+
+    let playerX = 100;
+    let playerY = window.innerHeight / 2;
+    let moveStep = 20; 
+    let obstacles = [];
+    let gameInterval;
+    let obstacleInterval;
+    let scoreInterval;
+    let score = 0;
+    let keys = {};
+
+    startBtn.addEventListener("click", () => {
+      menu.style.display = "none";
+      game.style.display = "block";
+      startGame();
+    });
+
+    function startGame() {
+      // Reproducir música al iniciar
+      gameMusic.play();
+
+      player.style.left = playerX + "px";
+      player.style.top = playerY + "px";
+
+      document.addEventListener("keydown", (e) => (keys[e.key] = true));
+      document.addEventListener("keyup", (e) => (keys[e.key] = false));
+
+      gameInterval = setInterval(gameLoop, 30);
+      obstacleInterval = setInterval(createObstacle, 400);
+      scoreInterval = setInterval(() => {
+        score++;
+        scoreDisplay.textContent = "Puntaje: " + score;
+      }, 300);
+    }
+
+    function gameLoop() {
+      movePlayer();
+      moveObstacles();
+      checkCollision();
+    }
+
+    function movePlayer() {
+      if (keys["ArrowUp"] && playerY > 0) playerY -= moveStep;
+      if (keys["ArrowDown"] && playerY < window.innerHeight - 90) playerY += moveStep;
+      if (keys["ArrowLeft"] && playerX > 0) playerX -= moveStep;
+      if (keys["ArrowRight"] && playerX < window.innerWidth - 90) playerX += moveStep;
+
+      player.style.left = playerX + "px";
+      player.style.top = playerY + "px";
+    }
+
+    function createObstacle() {
+      const obstacle = document.createElement("div");
+      obstacle.classList.add("obstacle");
+      obstacle.style.left = window.innerWidth + "px";
+      obstacle.style.top = Math.random() * (window.innerHeight - 70) + "px";
+      game.appendChild(obstacle);
+      obstacles.push(obstacle);
+    }
+
+    function moveObstacles() {
+      obstacles.forEach((obstacle, i) => {
+        const currentX = parseFloat(obstacle.style.left);
+        obstacle.style.left = currentX - 10 + "px";
+        if (currentX < -70) {
+          obstacle.remove();
+          obstacles.splice(i, 1);
+        }
+      });
+    }
+
+    function checkCollision() {
+      const playerRect = player.getBoundingClientRect();
+      obstacles.forEach((obstacle) => {
+        const obsRect = obstacle.getBoundingClientRect();
+        if (
+          playerRect.left < obsRect.right &&
+          playerRect.right > obsRect.left &&
+          playerRect.top < obsRect.bottom &&
+          playerRect.bottom > obsRect.top
+        ) {
+          gameOver();
+        }
+      });
+    }
+
+    function gameOver() {
+      clearInterval(gameInterval);
+      clearInterval(obstacleInterval);
+      clearInterval(scoreInterval);
+      gameMusic.pause(); // Detener la música al perder
+      alert("¡Pikachu fue golpeado por una Pokébola! 😱\nPuntaje final: " + score);
+      location.reload();
+    }
+  </script>
+</body>
+</html>

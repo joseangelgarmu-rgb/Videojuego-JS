@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dino Meteoritos</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root {
+        --w: 800px;
+        --h: 260px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: linear-gradient(to top, #222, #444, #777);
+        font-family: system-ui, sans-serif;
+        overflow: hidden;
+        display: grid;
+        place-content: center;
+        min-height: 100vh;
+      }
+      .wrap {
+        width: var(--w);
+        max-width: 95vw;
+      }
+      #game {
+        background: linear-gradient(to top, #87cefa, #e0f7ff);
+        border: 2px solid #222;
+        width: 100%;
+        height: var(--h);
+        position: relative;
+        overflow: hidden;
+      }
+      .ground {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 30px;
+        height: 4px;
+        background: #222;
+      }
+      .player {
+        position: absolute;
+        width: 40px;
+        height: 40px;
+        background-image: url("personaje2.png");
+        background-size: cover;
+        background-repeat: no-repeat;
+        will-change: transform;
+      }
+      .obstacle {
+        position: absolute;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background-image: url("obstaculo.png");
+        background-size: cover;
+        background-repeat: no-repeat;
+        will-change: transform;
+        box-shadow: 0 0 10px rgba(255, 100, 0, 0.6);
+      }
+      #gameover {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 2em;
+        color: #c0392b;
+        font-weight: bold;
+        display: none;
+        text-shadow: 1px 1px 2px #000;
+      }
+      .hud {
+        margin-top: 10px;
+        color: #eee;
+        font-size: 14px;
+        text-align: center;
+      }
+      @keyframes shake {
+        0% {
+          transform: translate(0, 0);
+        }
+        25% {
+          transform: translate(3px, -3px);
+        }
+        50% {
+          transform: translate(-3px, 3px);
+        }
+        75% {
+          transform: translate(2px, -2px);
+        }
+        100% {
+          transform: translate(0, 0);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div id="game">
+        <div class="ground"></div>
+        <div class="player" id="player"></div>
+        <div id="gameover">💥 GAME OVER 💥</div>
+      </div>
+      <div class="hud">Controles: ← → para mover, espacio para saltar.</div>
+    </div>
+
+    <script>
+      (() => {
+        const gameEl = document.getElementById("game");
+        const playerEl = document.getElementById("player");
+        const gameOverEl = document.getElementById("gameover");
+        const groundY = gameEl.clientHeight - 30 - 4;
+
+        let obstacles = [];
+        let running = true;
+        let obstacleTimer = 0;
+
+        const player = { x: 40, y: groundY - 40, w: 40, h: 40, vx: 0, vy: 0 };
+
+        const GRAVITY = 0.75;
+        const MOVE_ACCEL = 0.8;
+        const MAX_SPEED_X = 5;
+        const FRICTION = 0.85;
+        const JUMP_VELOCITY = -12;
+
+        const keys = { left: false, right: false };
+
+        window.addEventListener("keydown", (e) => {
+          const k = e.code;
+          if (k === "Space") e.preventDefault();
+          if (k === "ArrowLeft" || k === "KeyA") keys.left = true;
+          if (k === "ArrowRight" || k === "KeyD") keys.right = true;
+          if (
+            (k === "Space" || k === "ArrowUp" || k === "KeyW") &&
+            isOnGround()
+          ) {
+            player.vy = JUMP_VELOCITY;
+          }
+        });
+
+        window.addEventListener("keyup", (e) => {
+          const k = e.code;
+          if (k === "ArrowLeft" || k === "KeyA") keys.left = false;
+          if (k === "ArrowRight" || k === "KeyD") keys.right = false;
+        });
+
+        function isOnGround() {
+          return player.y + player.h >= groundY;
+        }
+
+        function rectsCollide(a, b) {
+          return (
+            a.x < b.x + b.w &&
+            a.x + a.w > b.x &&
+            a.y < b.y + b.h &&
+            a.y + a.h > b.y
+          );
+        }
+
+        function spawnObstacle() {
+          const obs = document.createElement("div");
+          obs.classList.add("obstacle");
+
+          const size = 30 + Math.random() * 25;
+          obs.style.width = size + "px";
+          obs.style.height = size + "px";
+
+          const x = gameEl.clientWidth + Math.random() * 100;
+          const y = -50 - Math.random() * 100;
+
+          gameEl.appendChild(obs);
+          obstacles.push({
+            el: obs,
+            x,
+            y,
+            w: size,
+            h: size,
+            vx: -3 - Math.random() * 2,
+            vy: 2 + Math.random() * 3,
+            rot: Math.random() * 360,
+            rotSpeed: Math.random() * 5 - 2.5,
+          });
+        }
+
+        function updateObstacles() {
+          obstacleTimer--;
+          if (obstacleTimer <= 0) {
+            spawnObstacle();
+            obstacleTimer = 70 + Math.random() * 50;
+          }
+
+          for (let i = obstacles.length - 1; i >= 0; i--) {
+            const o = obstacles[i];
+            o.x += o.vx;
+            o.y += o.vy;
+            o.rot += o.rotSpeed;
+
+            o.el.style.transform = `translate(${o.x}px, ${o.y}px) rotate(${o.rot}deg)`;
+
+            if (o.y > groundY - o.h) {
+              o.el.remove();
+              obstacles.splice(i, 1);
+              continue;
+            }
+
+            if (rectsCollide(player, o)) {
+              gameOver();
+            }
+          }
+        }
+
+        function gameOver() {
+          running = false;
+          gameOverEl.style.display = "block";
+          gameEl.style.animation = "shake 0.3s";
+          setTimeout(() => (gameEl.style.animation = ""), 400);
+        }
+
+        function updatePlayer() {
+          if (keys.left) player.vx -= MOVE_ACCEL;
+          if (keys.right) player.vx += MOVE_ACCEL;
+          player.vx = Math.max(Math.min(player.vx, MAX_SPEED_X), -MAX_SPEED_X);
+
+          if (!keys.left && !keys.right) {
+            player.vx *= FRICTION;
+            if (Math.abs(player.vx) < 0.01) player.vx = 0;
+          }
+
+          player.vy += GRAVITY;
+          player.x += player.vx;
+          player.y += player.vy;
+
+          if (player.y + player.h >= groundY) {
+            player.y = groundY - player.h;
+            player.vy = 0;
+          }
+
+          if (player.x < 0) player.x = 0;
+          if (player.x + player.w > gameEl.clientWidth)
+            player.x = gameEl.clientWidth - player.w;
+
+          playerEl.style.left = player.x + "px";
+          playerEl.style.top = player.y + "px";
+        }
+
+        function loop() {
+          if (!running) return;
+          updatePlayer();
+          updateObstacles();
+          requestAnimationFrame(loop);
+        }
+
+        loop();
+      })();
+    </script>
+  </body>
+</html>
